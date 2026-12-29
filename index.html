@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarBudget: your daily hearing budget</title>
+<style>
+  :root {
+    --page: #f6f7f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --line: #e7e7e7;
+    --accent: #257de0;      /* history bars */
+    --good: #0aac23;
+    --warning: #fbb315;
+    --serious: #f18a59;
+    --critical: #dc3c3d;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --line: #303030;
+      --accent: #338ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--page);
+    color: var(--ink);
+    line-height: 1.45;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px 48px; }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: -0.5px; }
+  header p { margin: 6px 0 0; color: var(--ink-2); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-top: 18px;
+  }
+  h2 { margin: 0 0 14px; font-size: 18px; }
+  .muted { color: var(--ink-2); font-size: 14px; }
+
+  /* ---------- Battery ---------- */
+  .battery-wrap { display: flex; align-items: center; gap: 6px; }
+  .battery {
+    position: relative; flex: 1; height: 96px;
+    border: 4px solid var(--ink); border-radius: 18px; padding: 6px;
+  }
+  .battery-tip { width: 12px; height: 36px; background: var(--ink); border-radius: 0 6px 6px 0; }
+  .battery-fill {
+    height: 100%; border-radius: 10px; width: 100%;
+    transition: width 0.5s ease, background-color 0.5s ease;
+  }
+  .battery-label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 34px; font-weight: 700; color: var(--ink);
+    text-shadow: 0 0 6px var(--surface), 0 0 2px var(--surface);
+  }
+  .status { margin-top: 12px; font-weight: 600; font-size: 16px; }
+  .tips { margin: 10px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
+
+  /* ---------- Form ---------- */
+  .form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+  label { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+  select, input {
+    font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  select { min-width: 260px; }
+  input[type=number] { width: 110px; }
+  .custom { display: none; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .custom.show { display: flex; }
+  .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .chip {
+    font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .btn {
+    font: inherit; font-weight: 600; padding: 10px 20px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .safe-hint { margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+  .error { color: var(--critical); font-size: 14px; margin-top: 8px; min-height: 1em; }
+
+  /* ---------- Today's list ---------- */
+  ul.log { list-style: none; margin: 0; padding: 0; }
+  ul.log li {
+    display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  ul.log li:last-child { border-bottom: none; }
+  .item-name { font-weight: 600; }
+  .item-meta { font-size: 13px; color: var(--ink-2); }
+  .item-dose { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .remove {
+    border: none; background: transparent; color: var(--ink-2); cursor: pointer;
+    font-size: 18px; padding: 4px 8px; border-radius: 8px;
+  }
+  .remove:hover { background: var(--line); color: var(--ink); }
+
+  /* ---------- History chart ---------- */
+  .chart { position: relative; height: 220px; margin: 8px 0 0 36px; border-bottom: 1px solid var(--ink-2); }
+  .gridline { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+  .gridline span { position: absolute; left: -36px; top: -9px; font-size: 12px; color: var(--ink-2); width: 30px; text-align: right; }
+  .limit { border-top: 2px dashed var(--critical); }
+  .limit em {
+    position: absolute; left: 4px; top: -20px; font-size: 12px; font-style: normal;
+    color: var(--ink-2); background: var(--surface); padding: 0 4px; z-index: 2;
+  }
+  .bars { position: absolute; inset: 0; display: flex; justify-content: space-around; align-items: flex-end; }
+  .bar-slot { position: relative; flex: 1; height: 100%; display: flex; justify-content: center; align-items: flex-end; cursor: default; }
+  .bar { width: 42%; max-width: 40px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 0; }
+  .bar-over { position: absolute; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .x-labels { display: flex; justify-content: space-around; margin-left: 36px; font-size: 12px; color: var(--ink-2); padding-top: 6px; }
+  .x-labels span { flex: 1; text-align: center; }
+  .tooltip {
+    position: fixed; pointer-events: none; background: var(--ink); color: var(--surface);
+    padding: 6px 10px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.1s;
+    white-space: nowrap; z-index: 10;
+  }
+  details { margin-top: 14px; font-size: 14px; }
+  table { border-collapse: collapse; margin-top: 8px; }
+  th, td { text-align: left; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--line); }
+  .link-btn { border: none; background: none; color: var(--accent); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+
+  footer { margin-top: 26px; font-size: 13px; color: var(--ink-2); }
+  footer a { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>🎧 EarBudget</h1>
+    <p>Track your daily noise exposure like a battery bar, and protect your hearing.</p>
+  </header>
+
+  <!-- Today's battery -->
+  <section class="card" aria-labelledby="today-title">
+    <h2 id="today-title">Today's hearing budget</h2>
+    <div class="battery-wrap">
+      <div class="battery" role="img" id="battery" aria-label="Hearing budget">
+        <div class="battery-fill" id="battery-fill"></div>
+        <div class="battery-label" id="battery-label">100% left</div>
+      </div>
+      <div class="battery-tip"></div>
+    </div>
+    <div class="status" id="status"></div>
+    <ul class="tips" id="tips" hidden>
+      <li>Turn your headphones down to 60% or less.</li>
+      <li>Take quiet breaks so your ears can recover.</li>
+      <li>Move away from loud sounds, or wear earplugs.</li>
+    </ul>
+  </section>
+
+  <!-- Add a sound -->
+  <section class="card" aria-labelledby="add-title">
+    <h2 id="add-title">Add a sound</h2>
+    <div class="form-row">
+      <div>
+        <label for="sound">What did you hear?</label>
+        <select id="sound"></select>
+      </div>
+      <div>
+        <label for="minutes">Minutes</label>
+        <input type="number" id="minutes" min="1" value="30">
+      </div>
+      <button class="btn" id="add">Add</button>
+    </div>
+    <div class="custom" id="custom">
+      <div>
+        <label for="custom-name">Name</label>
+        <input type="text" id="custom-name" placeholder="e.g. Gym class">
+      </div>
+      <div>
+        <label for="custom-db">Decibels (dBA)</label>
+        <input type="number" id="custom-db" min="1" max="139" placeholder="e.g. 92">
+      </div>
+    </div>
+    <div class="chips" aria-label="Quick minutes">
+      <button class="chip" data-min="15">15 min</button>
+      <button class="chip" data-min="30">30 min</button>
+      <button class="chip" data-min="60">1 h</button>
+      <button class="chip" data-min="120">2 h</button>
+      <button class="chip" data-min="240">4 h</button>
+    </div>
+    <div class="safe-hint" id="safe-hint"></div>
+    <div class="error" id="error"></div>
+  </section>
+
+  <!-- Today's list -->
+  <section class="card" aria-labelledby="log-title">
+    <h2 id="log-title">Today's sounds</h2>
+    <ul class="log" id="log"></ul>
+    <p class="muted" id="log-empty">Nothing logged yet. Add the sounds from your day above.</p>
+  </section>
+
+  <!-- 7-day history -->
+  <section class="card" aria-labelledby="history-title">
+    <h2 id="history-title">Last 7 days</h2>
+    <p class="muted">Percent of the daily hearing budget used each day. Over the dashed line means over the safe limit.</p>
+    <div class="chart" id="chart"></div>
+    <div class="x-labels" id="x-labels"></div>
+    <details>
+      <summary>Show as a table</summary>
+      <table id="history-table"></table>
+    </details>
+    <p class="muted" id="history-tools" style="margin-top:14px"></p>
+  </section>
+
+  <footer>
+    <p><strong>How it works:</strong> EarBudget uses the NIOSH recommended exposure limit.
+      85 dBA for 8 hours uses 100% of your daily budget, and every 3 dB louder cuts the safe time in half.</p>
+    <p><strong>Note:</strong> This is an educational tool, not medical advice. Sound levels are typical values
+      and change with distance and volume. NIOSH limits were made for workplaces, and some people are more
+      sensitive to noise. It does not cover sudden blasts like fireworks.</p>
+    <p>Sources:
+      <a href="https://www.cdc.gov/niosh/noise/about/noise.html" target="_blank" rel="noopener">CDC / NIOSH</a> ·
+      <a href="https://www.nidcd.nih.gov/health/how-loud-too-loud" target="_blank" rel="noopener">NIDCD</a> ·
+      <a href="https://www.asha.org/public/hearing/loud-noise-dangers" target="_blank" rel="noopener">ASHA</a></p>
+    <p>Built for Cosmo Hacks 2026 · Data stays in your browser.</p>
+  </footer>
+</main>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ================= Settings (same as earbudget.py) =================
+const REFERENCE_LEVEL = 85;  // dBA you can hear for 8 hours
+const REFERENCE_HOURS = 8;   // hours allowed at 85 dBA
+const EXCHANGE_RATE = 3;     // every +3 dB halves the safe time
+
+// Typical sound levels (dBA). Sources: CDC, NIDCD, ASHA, NYC Dept. of Health,
+// and a J Am Acad Audiol study for headphone volume levels.
+const PRESETS = [
+  ["📚 Library", 40],
+  ["💬 Normal conversation", 60],
+  ["🎧 Headphones (50% volume)", 66],
+  ["🚗 Busy traffic", 70],
+  ["🎧 Headphones (75% volume)", 83],
+  ["🍽️ School cafeteria", 85],
+  ["🚇 Subway", 90],
+  ["🎬 Movie theater", 90],
+  ["🌱 Lawn mower", 90],
+  ["🏍️ Motorcycle", 95],
+  ["🎧 Headphones (loud)", 100],
+  ["🏟️ Sporting event", 100],
+  ["🎤 Concert", 110],
+  ["🎧 Headphones (max volume)", 110],
+];
+
+// ================= The science (same formulas as earbudget.py) =================
+function safeHours(db) {
+  // safe time = 8 / 2^((dB - 85) / 3)
+  return REFERENCE_HOURS / Math.pow(2, (db - REFERENCE_LEVEL) / EXCHANGE_RATE);
+}
+
+function dosePercent(db, minutes) {
+  return (minutes / 60) / safeHours(db) * 100;
+}
+
+function dailyDose(items) {
+  return items.reduce((total, it) => total + dosePercent(it.db, it.minutes), 0);
+}
+
+function formatTime(hours) {
+  const total = Math.round(hours * 60);
+  const h = Math.floor(total / 60), m = total % 60;
+  if (h === 0) return `${m} min`;
+  if (m === 0) return `${h} h`;
+  return `${h} h ${m} min`;
+}
+
+function safeTimeText(db) {
+  const h = safeHours(db);
+  return h >= 24 ? "safe all day" : `safe for ${formatTime(h)}`;
+}
+
+// ================= Saving (in this browser) =================
+const STORE_KEY = "earbudget.v1";
+let memoryStore = {};   // backup if the browser blocks storage
+
+function loadAll() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; }
+  catch (e) { return memoryStore; }
+}
+function saveAll(data) {
+  memoryStore = data;
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { /* keep in memory */ }
+}
+
+function dateKey(d) {   // local date like "2026-12-29"
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+const todayKey = () => dateKey(new Date());
+
+// ================= Page elements =================
+const $ = id => document.getElementById(id);
+const soundSel = $("sound"), minutesIn = $("minutes");
+
+// Fill the dropdown
+PRESETS.forEach(([name, db], i) => {
+  const opt = document.createElement("option");
+  opt.value = i;
+  opt.textContent = `${name} · ${db} dBA`;
+  soundSel.appendChild(opt);
+});
+const customOpt = document.createElement("option");
+customOpt.value = "custom";
+customOpt.textContent = "✏️ Custom sound…";
+soundSel.appendChild(customOpt);
+
+function currentSound() {
+  if (soundSel.value === "custom") {
+    return { name: $("custom-name").value.trim() || "Custom sound", db: parseFloat($("custom-db").value) };
+  }
+  const [name, db] = PRESETS[soundSel.value];
+  return { name, db };
+}
+
+function updateHint() {
+  $("custom").classList.toggle("show", soundSel.value === "custom");
+  const s = currentSound();
+  const mins = parseFloat(minutesIn.value);
+  if (!s.db || s.db <= 0) { $("safe-hint").textContent = ""; return; }
+  let text = `${s.db} dBA is ${safeTimeText(s.db)}.`;
+  if (mins > 0) text += ` ${formatTime(mins / 60)} of it uses ${Math.round(dosePercent(s.db, mins))}% of your budget.`;
+  $("safe-hint").textContent = text;
+}
+
+// ================= Add / remove =================
+$("add").addEventListener("click", () => {
+  const s = currentSound();
+  const mins = parseFloat(minutesIn.value);
+  $("error").textContent = "";
+  if (!s.db || s.db <= 0 || s.db >= 140) { $("error").textContent = "Please enter a decibel level between 1 and 139."; return; }
+  if (!mins || mins <= 0) { $("error").textContent = "Please enter how many minutes (more than 0)."; return; }
+
+  const data = loadAll();
+  const key = todayKey();
+  data[key] = data[key] || [];
+  data[key].push({ name: s.name, db: s.db, minutes: mins });
+  saveAll(data);
+  render();
+});
+
+function removeItem(index) {
+  const data = loadAll();
+  const key = todayKey();
+  data[key].splice(index, 1);
+  if (data[key].length === 0) delete data[key];
+  saveAll(data);
+  render();
+}
+
+document.querySelectorAll(".chip").forEach(chip =>
+  chip.addEventListener("click", () => { minutesIn.value = chip.dataset.min; updateHint(); })
+);
+[soundSel, minutesIn, $("custom-db"), $("custom-name")].forEach(el => el.addEventListener("input", updateHint));
+
+// ================= Drawing =================
+function statusFor(left, used) {
+  if (used > 100) return { color: "var(--critical)", text: `⛔ Over budget: you used ${Math.round(used)}% today.` };
+  if (left <= 20)  return { color: "var(--serious)",  text: "🟠 Almost empty: give your ears a quiet break." };
+  if (left <= 50)  return { color: "var(--warning)",  text: "⚠️ Half used: keep the volume down for the rest of the day." };
+  return { color: "var(--good)", text: "✅ Looking good: your ears are doing fine today." };
+}
+
+function renderBattery(items) {
+  const used = dailyDose(items);
+  const left = Math.max(0, 100 - used);
+  const st = statusFor(left, used);
+  $("battery-fill").style.width = left + "%";
+  $("battery-fill").style.backgroundColor = st.color;
+  $("battery-label").textContent = `${Math.round(left)}% left`;
+  $("battery").setAttribute("aria-label", `${Math.round(left)}% of today's hearing budget left`);
+  $("status").textContent = items.length ? st.text : "Add a sound to start tracking today.";
+  $("tips").hidden = used <= 100;
+}
+
+function renderLog(items) {
+  const ul = $("log");
+  ul.innerHTML = "";
+  $("log-empty").hidden = items.length > 0;
+  items.forEach((it, i) => {
+    const li = document.createElement("li");
+    li.innerHTML = `
+      <div><div class="item-name"></div><div class="item-meta"></div></div>
+      <div class="item-dose">${Math.round(dosePercent(it.db, it.minutes))}%</div>
+      <button class="remove" aria-label="Remove">✕</button>`;
+    li.querySelector(".item-name").textContent = it.name;   // textContent keeps typed names safe
+    li.querySelector(".item-meta").textContent = `${it.db} dBA · ${formatTime(it.minutes / 60)}`;
+    li.querySelector(".remove").addEventListener("click", () => removeItem(i));
+    ul.appendChild(li);
+  });
+}
+
+function lastSevenDays() {
+  const data = loadAll();
+  const days = [];
+  for (let back = 6; back >= 0; back--) {
+    const d = new Date();
+    d.setDate(d.getDate() - back);
+    const key = dateKey(d);
+    days.push({
+      key,
+      label: back === 0 ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" }),
+      used: dailyDose(data[key] || []),
+      logged: !!data[key],
+    });
+  }
+  return days;
+}
+
+function renderHistory() {
+  const days = lastSevenDays();
+  const maxUsed = Math.max(...days.map(d => d.used));
+  const top = maxUsed > 200 ? Math.ceil(maxUsed / 100) * 100 : 200;   // y-axis top
+  const chart = $("chart");
+  chart.innerHTML = "";
+
+  // Gridlines
+  let drewLimit = false;
+  for (let v = 0; v <= top; v += top / 4) {
+    const g = document.createElement("div");
+    g.className = "gridline" + (v === 100 ? " limit" : "");
+    g.style.bottom = (v / top * 100) + "%";
+    g.innerHTML = `<span>${v}%</span>` + (v === 100 ? "<em>Daily limit</em>" : "");
+    if (v === 100) drewLimit = true;
+    chart.appendChild(g);
+  }
+  if (!drewLimit) {   // make sure the 100% line is always drawn
+    const g = document.createElement("div");
+    g.className = "gridline limit";
+    g.style.bottom = (100 / top * 100) + "%";
+    g.innerHTML = "<em>Daily limit</em>";
+    chart.appendChild(g);
+  }
+
+  // Bars
+  const bars = document.createElement("div");
+  bars.className = "bars";
+  days.forEach(d => {
+    const slot = document.createElement("div");
+    slot.className = "bar-slot";
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.height = (d.used / top * 100) + "%";
+    slot.appendChild(bar);
+    if (d.used > 100) {
+      const tag = document.createElement("div");
+      tag.className = "bar-over";
+      tag.style.bottom = `calc(${d.used / top * 100}% + 4px)`;
+      tag.textContent = "⚠️";
+      slot.appendChild(tag);
+    }
+    const tipText = d.logged ? `${d.key}: ${Math.round(d.used)}% used${d.used > 100 ? " (over budget)" : ""}` : `${d.key}: nothing logged`;
+    slot.addEventListener("mousemove", e => showTip(e, tipText));
+    slot.addEventListener("mouseleave", hideTip);
+    bars.appendChild(slot);
+  });
+  chart.appendChild(bars);
+
+  $("x-labels").innerHTML = days.map(d => `<span>${d.label}</span>`).join("");
+
+  // Table view
+  $("history-table").innerHTML = "<tr><th>Date</th><th>Budget used</th></tr>" +
+    days.map(d => `<tr><td>${d.key}</td><td>${d.logged ? Math.round(d.used) + "%" : "—"}</td></tr>`).join("");
+
+  // Sample data / clear tools
+  const anyPast = days.slice(0, 6).some(d => d.logged);
+  $("history-tools").innerHTML = anyPast
+    ? `<button class="link-btn" id="clear-btn">Clear all saved data</button>`
+    : `No history yet. <button class="link-btn" id="sample-btn">Try a sample week</button> to see how it looks.`;
+  if ($("sample-btn")) $("sample-btn").onclick = loadSampleWeek;
+  if ($("clear-btn")) $("clear-btn").onclick = () => {
+    if (confirm("Delete all EarBudget data saved in this browser?")) { saveAll({}); render(); }
+  };
+}
+
+const tooltip = $("tooltip");
+function showTip(e, text) {
+  tooltip.textContent = text;
+  tooltip.style.left = (e.clientX + 12) + "px";
+  tooltip.style.top = (e.clientY - 34) + "px";
+  tooltip.style.opacity = 1;
+}
+function hideTip() { tooltip.style.opacity = 0; }
+
+// Made-up example days so new users can see the chart (labeled "Sample").
+function loadSampleWeek() {
+  const data = loadAll();
+  const samples = [
+    [["Sample: Headphones (75% volume)", 83, 120], ["Sample: Subway", 90, 40]],
+    [["Sample: Headphones (loud)", 100, 30], ["Sample: School cafeteria", 85, 45]],
+    [["Sample: Headphones (50% volume)", 66, 180]],
+    [["Sample: Concert", 110, 5], ["Sample: Subway", 90, 60]],
+    [["Sample: Headphones (75% volume)", 83, 90]],
+    [["Sample: Movie theater", 90, 120], ["Sample: Busy traffic", 70, 30]],
+  ];
+  samples.forEach((items, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    data[dateKey(d)] = items.map(([name, db, minutes]) => ({ name, db, minutes }));
+  });
+  saveAll(data);
+  render();
+}
+
+function render() {
+  const items = loadAll()[todayKey()] || [];
+  renderBattery(items);
+  renderLog(items);
+  renderHistory();
+  updateHint();
+}
+
+render();
+</script>
+</body>
+</html>
