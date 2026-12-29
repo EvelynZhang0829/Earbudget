@@ -20,6 +20,16 @@ EarBudget is based on the NIOSH recommended exposure limit:
 - 85 dBA for 8 hours = 100% of the daily noise dose
 - Every 3 dB increase cuts the safe time in half (the 3-dB exchange rate)
 
+### Limits of the model
+
+- The formula is for **steady sounds** that last minutes or hours.
+  It does not work for sudden blasts like fireworks or gunshots,
+  which can damage hearing instantly, so they are not in the menu.
+- Preset decibel levels are **typical values**. Real levels depend on distance,
+  the device, and volume. Users can enter their own measured value with "Custom sound."
+- Headphone levels (50% / 75% volume) come from one study with one device,
+  so they are estimates.
+  
 | Sound level | Safe time |
 |---|---|
 | 85 dBA | 8 hours |
