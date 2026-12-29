@@ -2,6 +2,10 @@
 Track your daily noise exposure like a battery bar to protect your hearing.
 Build for Cosmo hack 2026.  Theme- Tech for Student & Community Life.
 
+## Try It
+
+👉 **Live demo:** https://YOUR-USERNAME.github.io/earbudget/
+
 # The Problem 
 In recent days, students wear headphones all the times: Studying, on the commute, at the gym and anywhere they are alone. Also, they are constantly exposed to loud volumes in school cafeteria, music activities such as concerts, and street noises without even realizing it. 
 Hearing loss and permanent hearing damages builds up gradually without people even realizing it. However, the good news is , it's preventable.
