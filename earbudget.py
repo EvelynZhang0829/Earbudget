@@ -8,6 +8,13 @@ Based on the NIOSH recommended exposure limit (REL):
 Educational tool only, not medical advice.
 """
 
+import csv
+import os
+from datetime import date
+
+# The log file is saved in the same folder as this program
+LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "earbudget_log.csv")
+
 REFERENCE_LEVEL = 85   # dBA: the level you can hear for 8 hours
 REFERENCE_HOURS = 8    # hours allowed at 85 dBA
 EXCHANGE_RATE = 3      # every +3 dB halves the safe time
@@ -106,8 +113,46 @@ def choose_sound():
         print("  Please choose a number from the list, c, or d.")
 
 
+def save_log(activities):
+    """Add today's activities to the end of the log file."""
+    is_new_file = not os.path.exists(LOG_FILE)
+    with open(LOG_FILE, "a", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        if is_new_file:
+            writer.writerow(["date", "sound", "decibels", "minutes", "dose_percent"])
+        today = date.today().isoformat()   # like "2026-12-29"
+        for name, db, hours in activities:
+            writer.writerow([today, name, db, round(hours * 60),
+                             round(dose_percent(db, hours), 1)])
+
+
+def load_daily_totals():
+    """Read the log file and add up the dose for each date."""
+    totals = {}   # {"2026-12-29": 131.0, ...}
+    if not os.path.exists(LOG_FILE):
+        return totals
+    with open(LOG_FILE, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            day = row["date"]
+            totals[day] = totals.get(day, 0) + float(row["dose_percent"])
+    return totals
+
+
+def show_history(days=7):
+    """Print the total budget used on each of the last few logged days."""
+    totals = load_daily_totals()
+    if not totals:
+        return
+    print(f"\n=== Your last {days} logged days ===")
+    for day in sorted(totals)[-days:]:
+        used = totals[day]
+        flag = "  <- over budget!" if used > 100 else ""
+        print(f"  {day}: {used:5.0f}% used{flag}")
+
+
 def main():
     print("=== EarBudget: your daily hearing budget ===")
+    show_history()
     activities = []
 
     while True:
@@ -139,6 +184,12 @@ def main():
     if total > 100:
         print("Warning: you went over your safe daily noise dose.")
         print("Tip: turn the volume down, take quiet breaks, or use earplugs.")
+
+    answer = input("\nSave today's log? (y/n): ").strip().lower()
+    if answer == "y":
+        save_log(activities)
+        print(f"Saved to {os.path.basename(LOG_FILE)}")
+        show_history()
 
 
 if __name__ == "__main__":
