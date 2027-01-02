@@ -77,6 +77,9 @@
   }
   select { min-width: 260px; }
   input[type=number] { width: 110px; }
+  .duration-row { display: flex; gap: 6px; }
+  #unit { min-width: 0; }
+  .converted { font-weight: 600; }
   .custom { display: none; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
   .custom.show { display: flex; }
   .chips { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
@@ -172,8 +175,14 @@
         <select id="sound"></select>
       </div>
       <div>
-        <label for="minutes">Minutes</label>
-        <input type="number" id="minutes" min="1" value="30">
+        <label for="minutes">How long? <span class="converted" id="converted"></span></label>
+        <div class="duration-row">
+          <input type="number" id="minutes" min="0" step="any" value="30">
+          <select id="unit" aria-label="Unit">
+            <option value="min">minutes</option>
+            <option value="h">hours</option>
+          </select>
+        </div>
       </div>
       <button class="btn" id="add">Add</button>
     </div>
@@ -191,6 +200,7 @@
       <button class="chip" data-min="15">15 min</button>
       <button class="chip" data-min="30">30 min</button>
       <button class="chip" data-min="60">1 h</button>
+      <button class="chip" data-min="90">1.5 h</button>
       <button class="chip" data-min="120">2 h</button>
       <button class="chip" data-min="240">4 h</button>
     </div>
@@ -307,6 +317,14 @@ const todayKey = () => dateKey(new Date());
 // ================= Page elements =================
 const $ = id => document.getElementById(id);
 const soundSel = $("sound"), minutesIn = $("minutes");
+  const unitSel = $("unit");
+
+// Read the "How long?" box and always return MINUTES
+function getMinutes() {
+  const value = parseFloat(minutesIn.value);
+  if (!value || value <= 0) return 0;
+  return unitSel.value === "h" ? value * 60 : value;
+}
 
 // Fill the dropdown
 PRESETS.forEach(([name, db], i) => {
@@ -332,6 +350,8 @@ function updateHint() {
   $("custom").classList.toggle("show", soundSel.value === "custom");
   const s = currentSound();
   const mins = parseFloat(minutesIn.value);
+  const mins = getMinutes();
+  $("converted").textContent = mins > 0 ? "= " + formatTime(mins / 60) : "";
   if (!s.db || s.db <= 0) { $("safe-hint").textContent = ""; return; }
   let text = `${s.db} dBA is ${safeTimeText(s.db)}.`;
   if (mins > 0) text += ` ${formatTime(mins / 60)} of it uses ${Math.round(dosePercent(s.db, mins))}% of your budget.`;
@@ -341,7 +361,7 @@ function updateHint() {
 // ================= Add / remove =================
 $("add").addEventListener("click", () => {
   const s = currentSound();
-  const mins = parseFloat(minutesIn.value);
+  const mins = getMinutes();
   $("error").textContent = "";
   if (!s.db || s.db <= 0 || s.db >= 140) { $("error").textContent = "Please enter a decibel level between 1 and 139."; return; }
   if (!mins || mins <= 0) { $("error").textContent = "Please enter how many minutes (more than 0)."; return; }
@@ -364,9 +384,9 @@ function removeItem(index) {
 }
 
 document.querySelectorAll(".chip").forEach(chip =>
-  chip.addEventListener("click", () => { minutesIn.value = chip.dataset.min; updateHint(); })
+  chip.addEventListener("click", () => { minutesIn.value = chip.dataset.min; unitSel.value = "min"; updateHint(); })
 );
-[soundSel, minutesIn, $("custom-db"), $("custom-name")].forEach(el => el.addEventListener("input", updateHint));
+[soundSel, minutesIn, unitSel, $("custom-db"), $("custom-name")]
 
 // ================= Drawing =================
 function statusFor(left, used) {
